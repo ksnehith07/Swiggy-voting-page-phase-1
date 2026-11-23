@@ -1,0 +1,6 @@
+{
+  "name": "SWIGGY CAMPUS SOLUTION",
+  "description": "Student innovation concept voting and late-night campus food ordering feedback portal for SRM University-AP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

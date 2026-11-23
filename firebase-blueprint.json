@@ -1,0 +1,245 @@
+{
+  "entities": {
+    "Vote": {
+      "title": "Vote",
+      "description": "Single immutable student vote on the Swiggy Campus Solution concept, keyed by authenticated UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "choice": {
+          "type": "string",
+          "enum": ["Agree", "Disagree"]
+        },
+        "campus": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "referralCode": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_\\-]*$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "choice", "campus", "referralCode", "createdAt"]
+    },
+    "DeviceLock": {
+      "title": "DeviceLock",
+      "description": "Immutable cryptographic device-session lock preventing repeat voting from the same device across incognito windows or cleared storage.",
+      "type": "object",
+      "properties": {
+        "lockId": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "choice": {
+          "type": "string",
+          "enum": ["Agree", "Disagree"]
+        },
+        "campus": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "referralCode": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_\\-]*$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["lockId", "uid", "choice", "campus", "referralCode", "createdAt"]
+    },
+    "VotePrivateNetwork": {
+      "title": "VotePrivateNetwork",
+      "description": "Server-captured IP signal isolated in an admin-only subcollection.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "serverVerifiedIP": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "serverVerifiedIP", "createdAt"]
+    },
+    "CampusProblem": {
+      "title": "CampusProblem",
+      "description": "Late-night campus food ordering problem submitted by a student.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "problemText": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "campus": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "referralCode": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_\\-]*$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "problemText", "campus", "referralCode", "createdAt"]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Unique team referral code for vote attribution.",
+      "type": "object",
+      "properties": {
+        "referralCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "memberName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["referralCode", "memberName", "active", "createdAt"]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Dashboard access control record for team members and admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "coordinator", "viewer"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "role", "active", "createdAt", "updatedAt"]
+    },
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Explicit admin UID registry.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/votes/{voteId}": {
+      "schema": { "$ref": "#/entities/Vote" },
+      "description": "Immutable student votes keyed by authenticated UID."
+    },
+    "/device_locks/{lockId}": {
+      "schema": { "$ref": "#/entities/DeviceLock" },
+      "description": "One-way SHA-256 device lock records created atomically with a student vote."
+    },
+    "/votes/{voteId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/VotePrivateNetwork" },
+      "description": "Admin-only private IP signal associated with a vote."
+    },
+    "/problems/{problemId}": {
+      "schema": { "$ref": "#/entities/CampusProblem" },
+      "description": "Late-night campus food ordering problem submissions."
+    },
+    "/referrals/{referralCode}": {
+      "schema": { "$ref": "#/entities/Referral" },
+      "description": "Admin-managed referral codes for team vote attribution."
+    },
+    "/team_members/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Role-based dashboard access registry."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Authorized admin UIDs."
+    }
+  }
+}

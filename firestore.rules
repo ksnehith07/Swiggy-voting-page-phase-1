@@ -1,0 +1,273 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDeviceLockId(lockId) {
+      return lockId is string && lockId.size() == 64 && lockId.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidReferralId(code) {
+      return code is string && code.size() >= 2 && code.size() <= 32 && code.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVotingOpen() {
+      // Fixed deadline: 26 November 2026, 3:00 PM IST (2026-11-26T09:30:00Z)
+      return request.time < timestamp.date(2026, 11, 26) + duration.time(9, 30, 0, 0);
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'snehith.agentesports@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrappedAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          exists(/databases/$(database)/documents/team_members/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/team_members/$(request.auth.uid)).data.active == true &&
+          get(/databases/$(database)/documents/team_members/$(request.auth.uid)).data.role == 'admin'
+        )
+      );
+    }
+
+    function isActiveTeamMember() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/team_members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/team_members/$(request.auth.uid)).data.active == true &&
+        get(/databases/$(database)/documents/team_members/$(request.auth.uid)).data.role in ['admin', 'coordinator', 'viewer'];
+    }
+
+    function isDashboardViewer() {
+      return isAdmin() || isActiveTeamMember();
+    }
+
+    // Entity validation blueprints
+    function isValidVote(data, voteId) {
+      return data.keys().hasAll(['uid', 'choice', 'campus', 'referralCode', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'choice', 'campus', 'referralCode', 'createdAt']) &&
+        data.uid is string &&
+        data.uid == request.auth.uid &&
+        data.uid == voteId &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.choice is string &&
+        data.choice in ['Agree', 'Disagree'] &&
+        data.campus is string &&
+        data.campus == 'SRM University-AP, Amaravati, Andhra Pradesh, India' &&
+        data.campus.size() <= 120 &&
+        data.referralCode is string &&
+        data.referralCode.size() <= 32 &&
+        data.referralCode.matches('^[A-Z0-9_\\-]*$') &&
+        data.createdAt == request.time;
+    }
+
+    function isValidDeviceLock(data, lockId) {
+      return data.keys().hasAll(['lockId', 'uid', 'choice', 'campus', 'referralCode', 'createdAt']) &&
+        data.keys().hasOnly(['lockId', 'uid', 'choice', 'campus', 'referralCode', 'createdAt']) &&
+        data.lockId is string &&
+        data.lockId == lockId &&
+        isValidDeviceLockId(data.lockId) &&
+        data.uid is string &&
+        data.uid == request.auth.uid &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.choice is string &&
+        data.choice in ['Agree', 'Disagree'] &&
+        data.campus is string &&
+        data.campus == 'SRM University-AP, Amaravati, Andhra Pradesh, India' &&
+        data.campus.size() <= 120 &&
+        data.referralCode is string &&
+        data.referralCode.size() <= 32 &&
+        data.referralCode.matches('^[A-Z0-9_\\-]*$') &&
+        data.createdAt == request.time;
+    }
+
+    function isValidProblem(data) {
+      return data.keys().hasAll(['uid', 'problemText', 'campus', 'referralCode', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'problemText', 'campus', 'referralCode', 'createdAt']) &&
+        data.uid is string &&
+        data.uid == request.auth.uid &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.problemText is string &&
+        data.problemText.size() >= 5 &&
+        data.problemText.size() <= 2000 &&
+        data.campus is string &&
+        data.campus == 'SRM University-AP, Amaravati, Andhra Pradesh, India' &&
+        data.campus.size() <= 120 &&
+        data.referralCode is string &&
+        data.referralCode.size() <= 32 &&
+        data.referralCode.matches('^[A-Z0-9_\\-]*$') &&
+        data.createdAt == request.time;
+    }
+
+    function isValidReferral(data, code) {
+      return data.keys().hasAll(['referralCode', 'memberName', 'active', 'createdAt']) &&
+        data.keys().hasOnly(['referralCode', 'memberName', 'active', 'createdAt']) &&
+        data.referralCode is string &&
+        data.referralCode == code &&
+        isValidReferralId(data.referralCode) &&
+        data.memberName is string &&
+        data.memberName.size() >= 2 &&
+        data.memberName.size() <= 100 &&
+        data.active is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTeamMember(data, memberId) {
+      return data.keys().hasAll(['uid', 'name', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.uid is string &&
+        data.uid == memberId &&
+        isValidId(data.uid) &&
+        data.name is string &&
+        data.name.size() >= 2 &&
+        data.name.size() <= 100 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+        data.role is string &&
+        data.role in ['admin', 'coordinator', 'viewer'] &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminDoc(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        data.uid is string &&
+        data.uid == adminId &&
+        isValidId(data.uid) &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 150 &&
+        data.createdAt == request.time;
+    }
+
+    // Connection test document (read-only)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Votes: One immutable document per authenticated UID, strictly open before deadline
+    match /votes/{voteId} {
+      allow get: if isValidId(voteId) && isSignedIn() && (request.auth.uid == voteId || isDashboardViewer());
+      allow list: if isDashboardViewer();
+      allow create: if isValidId(voteId) &&
+        isSignedIn() &&
+        isVotingOpen() &&
+        !exists(/databases/$(database)/documents/votes/$(voteId)) &&
+        isValidVote(incoming(), voteId) &&
+        (incoming().referralCode == '' || (
+          exists(/databases/$(database)/documents/referrals/$(incoming().referralCode)) &&
+          get(/databases/$(database)/documents/referrals/$(incoming().referralCode)).data.active == true
+        ));
+      allow update, delete: if false;
+
+      // Admin-only IP isolation subcollection (writable only by Cloud Functions / Admin SDK)
+      match /private/{docId} {
+        allow get: if isValidId(voteId) && isValidId(docId) && isAdmin();
+        allow list: if isAdmin();
+        allow write: if false;
+      }
+    }
+
+    // Device Locks: Immutable SHA-256 device lock paired atomically with a student vote before deadline
+    match /device_locks/{lockId} {
+      allow get: if isValidDeviceLockId(lockId) && isSignedIn();
+      allow list: if isDashboardViewer();
+      allow create: if isValidDeviceLockId(lockId) &&
+        isSignedIn() &&
+        isVotingOpen() &&
+        !exists(/databases/$(database)/documents/device_locks/$(lockId)) &&
+        !exists(/databases/$(database)/documents/votes/$(request.auth.uid)) &&
+        isValidDeviceLock(incoming(), lockId) &&
+        existsAfter(/databases/$(database)/documents/votes/$(request.auth.uid));
+      allow update, delete: if false;
+    }
+
+    // Campus Problems
+    match /problems/{problemId} {
+      allow get: if isValidId(problemId) && isDashboardViewer();
+      allow list: if isDashboardViewer();
+      allow create: if isValidId(problemId) &&
+        isSignedIn() &&
+        isValidProblem(incoming());
+      allow update: if false;
+      allow delete: if isValidId(problemId) && isAdmin();
+    }
+
+    // Referrals
+    match /referrals/{referralCode} {
+      allow get: if isValidReferralId(referralCode);
+      allow list: if isDashboardViewer();
+      allow create: if isValidReferralId(referralCode) &&
+        isAdmin() &&
+        isValidReferral(incoming(), referralCode) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidReferralId(referralCode) &&
+        isAdmin() &&
+        isValidReferral(incoming(), referralCode) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().referralCode == existing().referralCode &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['memberName', 'active']);
+      allow delete: if isValidReferralId(referralCode) && isAdmin();
+    }
+
+    // Team Members
+    match /team_members/{memberId} {
+      allow get: if isValidId(memberId) && isSignedIn() && (request.auth.uid == memberId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(memberId) &&
+        isAdmin() &&
+        isValidTeamMember(incoming(), memberId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(memberId) &&
+        isAdmin() &&
+        isValidTeamMember(incoming(), memberId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'role', 'active', 'updatedAt']);
+      allow delete: if isValidId(memberId) && isAdmin();
+    }
+
+    // Admins
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isBootstrappedAdmin() && isValidAdminDoc(incoming(), adminId);
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isBootstrappedAdmin();
+    }
+  }
+}
